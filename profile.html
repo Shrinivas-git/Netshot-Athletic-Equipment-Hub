@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetShot - Your Profile</title>
+    <link href="Assets/logo.png" rel="icon">
+    <!-- Correct CSS files to match your homepage design -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="assets-hexashop/css/bootstrap.min.css">
+    <link rel="stylesheet" href="assets-hexashop/css/templatemo-hexashop.css">
+    <style>
+        /* Simple style for the order cards */
+        .order-card {
+            border: 1px solid #dee2e6;
+            border-radius: 0.375rem;
+            margin-bottom: 1.5rem;
+            background-color: #fff; 
+        }
+        .order-card .card-header, .order-card .card-footer {
+            background-color: #f8f9fa;
+        }
+        .order-card ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .order-card ul li {
+            padding: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header (Matches index.html) -->
+    <header class="header-area header-sticky">
+        <div class="container">
+            <div class="row">
+                <div class="col-12">
+                    <nav class="main-nav">
+                        <a href="index.html" class="logo"><img src="Assets/logo.png" alt="NetShot Logo" style="width: 150px;"></a>
+                        <ul class="nav" id="nav-links"></ul>
+                        <a class='menu-trigger'><span>Menu</span></a>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Order History Section -->
+    <div class="container" style="margin-top: 140px; margin-bottom: 60px;">
+        <div class="row">
+            <div class="col-lg-12">
+                <div class="section-heading">
+                    <h2>Your Order History</h2>
+                </div>
+                <div id="order-history-container">
+                    <!-- Orders will be loaded here by the script -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer (Matches index.html) -->
+    <footer class="bg-dark text-white text-center py-3">
+        <p>&copy; 2025 NetShot. All rights reserved.</p>
+    </footer>
+
+    <!-- JS files -->
+    <script src="assets-hexashop/js/jquery-2.1.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="assets-hexashop/js/custom.js"></script>
+    <script>
+        function updateNavbar() {
+            const token = localStorage.getItem('authToken');
+            const navLinksContainer = document.getElementById('nav-links');
+            const currentPath = window.location.pathname.split('/').pop();
+            let navLinks = `
+                <li class="scroll-to-section"><a href="index.html" class="${currentPath === 'index.html' || currentPath === '' ? 'active' : ''}">Home</a></li>
+                <li class="scroll-to-section"><a href="shop.html" class="${currentPath === 'shop.html' ? 'active' : ''}">Shop</a></li>
+                <li class="scroll-to-section"><a href="cart.html" class="${currentPath === 'cart.html' ? 'active' : ''}">Cart</a></li>`;
+            if (token) {
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                if (payload.role === 'admin') { 
+                    navLinks += `<li class="scroll-to-section"><a href="admin.html">Admin</a></li>`; 
+                } else {
+                    navLinks += `<li class="scroll-to-section"><a href="profile.html" class="${currentPath === 'profile.html' ? 'active' : ''}">Profile</a></li>`;
+                }
+                navLinks += '<li class="scroll-to-section"><a href="#" id="logout-link">Logout</a></li>';
+            } else { 
+                navLinks += `<li class="scroll-to-section"><a href="register.html">Register</a></li><li class="scroll-to-section"><a href="login.html">Login</a></li>`; 
+            }
+            navLinksContainer.innerHTML = navLinks;
+            const logoutLink = document.getElementById('logout-link');
+            if (logoutLink) { logoutLink.addEventListener('click', (e) => { e.preventDefault(); localStorage.removeItem('authToken'); alert('You have been logged out.'); window.location.href = 'login.html'; }); }
+        }
+
+        async function loadOrderHistory() {
+            const token = localStorage.getItem('authToken');
+            if (!token) {
+                alert("You must be logged in to view your order history.");
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const response = await fetch('/api/user/orders', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (!response.ok) {
+                alert("Failed to load order history.");
+                return;
+            }
+
+            const orders = await response.json();
+            const container = document.getElementById('order-history-container');
+            container.innerHTML = '';
+
+            if (orders.length === 0) {
+                container.innerHTML = '<p class="text-center">You have not placed any orders yet.</p>';
+                return;
+            }
+
+            orders.forEach(order => {
+                const products = order.products;
+                const productDetails = products.map(p => `<li>${p.name} (Size: ${p.size}) - ₹${parseFloat(p.price).toFixed(2)}</li>`).join('');
+                
+                const orderCard = `
+                    <div class="card order-card">
+                        <div class="card-header d-flex justify-content-between">
+                            <span><strong>Order ID:</strong> ${order.order_uid}</span>
+                            <span><strong>Date:</strong> ${new Date(order.order_date).toLocaleDateString()}</span>
+                        </div>
+                        <div class="card-body">
+                            <p><strong>Shipped to:</strong> ${order.customer_name}</p>
+                            <p><strong>Address:</strong> ${order.address}, ${order.city}, ${order.pincode}</p>
+                            <hr>
+                            <h6>Products:</h6>
+                            <ul>${productDetails}</ul>
+                        </div>
+                        <div class="card-footer text-end">
+                            <strong>Total: ₹${parseFloat(order.total_price).toFixed(2)}</strong>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += orderCard;
+            });
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            updateNavbar();
+            loadOrderHistory();
+        });
+    </script>
+</body>
+</html>
